@@ -1,0 +1,21 @@
+# Test client. Carries the mysql CLI so you can drive the proxy from inside
+# the cluster, including while the MySQL pod does not exist.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client
+  namespace: mysqlzero-envoy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: client}
+  template:
+    metadata:
+      labels: {app: client}
+    spec:
+      containers:
+        - name: client
+          image: percona/percona-server:8.4.10-10.1
+          command: ["bash","-c","sleep infinity"]
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}

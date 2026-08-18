@@ -7,24 +7,26 @@ KUBECTL="${KUBECTL:-kubectl}"
 ARM="${1:-raw}"
 CYCLES="${2:-3}"
 case "$ARM" in
-  raw)      NS=mysqlzero-raw ;;
-  operator) NS=mysqlzero-operator ;;
-  *) echo "usage: $0 raw|operator [cycles]" >&2; exit 2 ;;
+  raw)      NS=mysqlzero-raw; DOOR=proxysql; PORT=6033 ;;
+  operator) NS=mysqlzero-operator; DOOR=proxysql; PORT=6033 ;;
+  envoy)    NS=mysqlzero-envoy; DOOR=envoy; PORT=3306 ;;
+  *) echo "usage: $0 raw|operator|envoy [cycles]" >&2; exit 2 ;;
 esac
 kz() { $KUBECTL -n "$NS" "$@"; }
 now_ms() { perl -MTime::HiRes=time -e 'printf "%.0f\n", time()*1000'; }
 
+# Asleep means the pod is actually gone, not merely that we asked for it.
 asleep() {
   if [ "$ARM" = "operator" ]; then
-    [ "$(kz get ps mysql -o jsonpath='{.spec.pause}' 2>/dev/null)" = "true" ]
+    [ "$(kz get pods -l app.kubernetes.io/component=database --no-headers 2>/dev/null | grep -c .)" = "0" ]
   else
-    [ "$(kz get deploy/mysql -o jsonpath='{.spec.replicas}' 2>/dev/null)" = "0" ]
+    [ "$(kz get pods -l app=mysql --no-headers 2>/dev/null | grep -c .)" = "0" ]
   fi
 }
 
 hit() {
   kz exec deploy/client -- bash -c \
-    'S=$(date +%s%3N); R=$(mysql -h proxysql -P6033 -uapp -papp --connect-timeout=300 -N -B -e "select @@hostname" 2>/dev/null); E=$(date +%s%3N); echo "$((E-S)) ${R:-FAILED}"' 2>/dev/null
+    "S=\$(date +%s%3N); R=\$(mysql -h $DOOR -P$PORT -uapp -papp --connect-timeout=300 -N -B -e 'select @@hostname' 2>/dev/null); E=\$(date +%s%3N); echo \"\$((E-S)) \${R:-FAILED}\"" 2>/dev/null
 }
 
 echo "arm=$ARM namespace=$NS cycles=$CYCLES"
@@ -39,7 +41,7 @@ done
 echo "probe immunity (3 TCP knocks while asleep):"
 for i in $(seq 1 240); do asleep && break; sleep 2; done
 for i in 1 2 3; do
-  kz exec deploy/client -- bash -c 'exec 3<>/dev/tcp/proxysql/6033 && exec 3<&-' 2>/dev/null
+  kz exec deploy/client -- bash -c "timeout 3 bash -c 'exec 3<>/dev/tcp/$DOOR/$PORT' && exec 3<&-" >/dev/null 2>&1 || echo "    knock failed"
   sleep 2
 done
 asleep && echo "  still asleep after 3 knocks: PASS" || echo "  woke on a knock: FAIL"

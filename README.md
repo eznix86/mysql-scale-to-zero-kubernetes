@@ -177,6 +177,7 @@ Read them in order. The numbers are the reading order, not importance.
 | `docs/02-comparison.md` | raw versus operator, with numbers, so you can choose |
 | `docs/03-proxysql-hold.md` | The one setting that decides if waking up works |
 | `docs/04-troubleshooting.md` | Errors you may hit, and what each one means |
+| `docs/05-envoy-l4.md` | The Envoy arm, and why it does not pay off here |
 | `docs/05-wake-signal.md` | How we avoid waking up for health checks |
 | `docs/06-cold-start.md` | What makes starting fast or slow |
 | `docs/07-laravel-cloud.md` | Notes from a hosted setup, for reference |
@@ -187,5 +188,6 @@ Read them in order. The numbers are the reading order, not importance.
 - Percona operator for MySQL, https://github.com/percona/percona-server-mysql-operator
 - Percona Helm charts, https://github.com/percona/percona-helm-charts
 - ProxySQL, https://github.com/sysown/proxysql
+- Envoy TCP proxy, https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/network_filters/tcp_proxy_filter
 - ProxySQL admin tables, https://proxysql.com/documentation/stats-statistics/
 - kind, https://github.com/kubernetes-sigs/kind
