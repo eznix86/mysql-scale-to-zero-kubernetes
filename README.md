@@ -122,6 +122,29 @@ scripts/bench.sh operator 3
 This waits for the database to sleep, times a real connection, and then opens
 three empty connections to prove that health checks do not wake it up.
 
+## Before you use this for real
+
+The files here contain **example passwords**. They are fine for trying this out
+on your laptop. Change them before you put this anywhere that matters.
+
+| File | What to change |
+| --- | --- |
+| `raw/mysql.yaml` | `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, and the same password in the `01-users.sql` block |
+| `raw/proxysql.yaml` | `admin_credentials`, `monitor_password`, and the `app` user password |
+| `operator/proxysql.yaml` | `admin_credentials` and the `app` user password |
+
+The `app` password has to match in two places, the database and ProxySQL. If
+they do not match, your app cannot log in.
+
+For a real setup, do not keep passwords in files at all. Put them in a
+Kubernetes Secret, or use a tool like Sealed Secrets or External Secrets.
+
+Two more things this repo does not do, because it is a research repo and not a
+product:
+
+- No TLS. Traffic between your app and ProxySQL is not encrypted.
+- No backups in the `raw/` arm. If you need backups, use `operator/`.
+
 ## Settings you may want to change
 
 All of these live in `controller/manifest-raw.yaml` or

@@ -4,6 +4,7 @@ metadata:
   name: mysql-creds
   namespace: mysqlzero-raw
 type: Opaque
+# EXAMPLE PASSWORDS. Change these before using this for anything real.
 stringData:
   MYSQL_ROOT_PASSWORD: rootpw
   MYSQL_DATABASE: appdb

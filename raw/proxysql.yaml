@@ -5,6 +5,7 @@ metadata:
   namespace: mysqlzero-raw
 data:
   proxysql.cnf: |
+    # EXAMPLE PASSWORDS. Change these before using this for anything real.
     datadir="/var/lib/proxysql"
     admin_variables=
     {
