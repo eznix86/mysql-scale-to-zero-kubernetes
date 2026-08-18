@@ -1,0 +1,48 @@
+# Single node Percona Server managed by the operator.
+# Everything the operator can add is turned off, so this arm differs from the
+# raw arm only in who owns the pod lifecycle.
+apiVersion: ps.percona.com/v1
+kind: PerconaServerMySQL
+metadata:
+  name: mysql
+  namespace: mysqlzero-operator
+  finalizers:
+    - percona.com/delete-mysql-pods-in-order
+spec:
+  crVersion: 1.2.0
+  updateStrategy: RollingUpdate
+  secretsName: mysql-secrets
+  pause: false
+  unsafeFlags:
+    mysqlSize: true
+    orchestrator: true
+    proxy: true
+    proxySize: true
+  mysql:
+    clusterType: group-replication
+    size: 1
+    image: percona/percona-server:8.4.10-10.1
+    imagePullPolicy: IfNotPresent
+    configuration: |
+      [mysqld]
+      mysql_native_password=ON
+    volumeSpec:
+      persistentVolumeClaim:
+        resources:
+          requests:
+            storage: 2Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+  orchestrator:
+    enabled: false
+  proxy:
+    haproxy:
+      enabled: false
+    router:
+      enabled: false
+  backup:
+    enabled: false
+  pmm:
+    enabled: false

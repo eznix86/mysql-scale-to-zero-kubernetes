@@ -1,0 +1,52 @@
+# The controller source is kept in controller.py and loaded as a ConfigMap:
+#
+#   kubectl -n mysqlzero create configmap sleep-controller-src \
+#     --from-file=controller.py=controller/controller.py -n mysqlzero-operator
+#
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: sleep-controller, namespace: mysqlzero-operator}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: sleep-controller, namespace: mysqlzero-operator}
+rules:
+  - apiGroups: ["ps.percona.com"]
+    resources: ["perconaservermysqls"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: sleep-controller, namespace: mysqlzero-operator}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: sleep-controller}
+subjects:
+  - {kind: ServiceAccount, name: sleep-controller, namespace: mysqlzero-operator}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: sleep-controller, namespace: mysqlzero-operator}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: sleep-controller}}
+  template:
+    metadata: {labels: {app: sleep-controller}}
+    spec:
+      serviceAccountName: sleep-controller
+      containers:
+        - name: controller
+          image: python:3.12-slim
+          command: ["sh","-c","pip install --no-cache-dir --quiet pymysql==1.1.1 && exec python -u /app/controller.py"]
+          env:
+            - {name: NAMESPACE,    value: mysqlzero-operator}
+            - {name: TARGET,       value: mysql}
+            - {name: SCALER,       value: cr}
+            - {name: IDLE_SECONDS, value: "30"}
+            - {name: READY_DEADLINE_SECONDS, value: "300"}
+            - {name: RETRIES_DELAY_MS, value: "5000"}
+            - {name: POLL_MS,      value: "250"}
+          volumeMounts:
+            - {name: src, mountPath: /app}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+      volumes:
+        - {name: src, configMap: {name: sleep-controller-src}}

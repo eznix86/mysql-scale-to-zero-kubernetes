@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxysql-config
+  namespace: mysqlzero-raw
+data:
+  proxysql.cnf: |
+    datadir="/var/lib/proxysql"
+    admin_variables=
+    {
+        admin_credentials="admin:admin;radmin:radmin"
+        mysql_ifaces="0.0.0.0:6032"
+    }
+    mysql_variables=
+    {
+        threads=2
+        max_connections=2048
+        interfaces="0.0.0.0:6033"
+        default_schema="information_schema"
+        server_version="8.4.0"
+
+        # Spacing between backend connect retries. The 1ms default makes
+        # ProxySQL give up almost immediately against a Service with no
+        # endpoints and return "Max connect failure while reaching
+        # hostgroup 0". 100ms works. This is the setting that matters.
+        connect_retries_delay=2000
+
+        # Capped at 10 by ProxySQL. Higher values silently revert.
+        connect_retries_on_failure=10
+
+        # Overall bound on how long a client waits for a backend.
+        connect_timeout_server=10000
+        connect_timeout_server_max=120000
+
+        # A shunned backend is never retried, which silently removes every
+        # backend derived signal. 10000000 is the maximum accepted value;
+        # anything larger is rejected and falls back to the default of 5.
+        shun_on_failures=10000000
+        shun_recovery_time_sec=1
+
+        monitor_username="monitor"
+        monitor_password="monitor"
+        monitor_connect_interval=60000
+        monitor_ping_interval=10000
+        monitor_read_only_interval=1500
+        monitor_history=600000
+    }
+    mysql_servers =
+    (
+        { address="mysql.mysqlzero-raw.svc.cluster.local", port=3306, hostgroup=0, max_connections=200 }
+    )
+    mysql_users =
+    (
+        { username="app", password="app", default_hostgroup=0, active=1, transaction_persistent=1 }
+    )
+    mysql_query_rules = ()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxysql
+  namespace: mysqlzero-raw
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: proxysql}
+  template:
+    metadata:
+      labels: {app: proxysql}
+    spec:
+      containers:
+        - name: proxysql
+          image: proxysql/proxysql:2.7.1
+          command: ["proxysql"]
+          args: ["-f", "-c", "/etc/proxysql/proxysql.cnf", "-D", "/var/lib/proxysql", "--initial"]
+          ports:
+            - {containerPort: 6033, name: mysql}
+            - {containerPort: 6032, name: admin}
+          volumeMounts:
+            - {name: config, mountPath: /etc/proxysql}
+            - {name: data, mountPath: /var/lib/proxysql}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+      volumes:
+        - {name: config, configMap: {name: proxysql-config}}
+        - {name: data, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxysql
+  namespace: mysqlzero-raw
+spec:
+  type: NodePort
+  selector: {app: proxysql}
+  ports:
+    - {port: 6033, targetPort: 6033, nodePort: 30306, name: mysql}
+    - {port: 6032, targetPort: 6032, nodePort: 30632, name: admin}
